@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project decisions
+- The 3D scenes in `src/scenes` are three.js / React Three Fiber and follow the `3d-game` skill; read it before changing them when it is listed. Why: flicker, freezes and lag in a three.js scene have causes the obvious fix misses.
+- Scenes load lazily in the browser only, and pause when off screen. Why: the page server-renders and must stay light on phones.

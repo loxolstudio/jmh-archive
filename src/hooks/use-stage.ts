@@ -1,0 +1,54 @@
+import { useEffect, useState, type RefObject } from "react";
+
+/** True once the element is within `margin` of the screen, and false again when it leaves. */
+export function useNearScreen(ref: RefObject<HTMLElement | null>, margin = "0px") {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const io = new IntersectionObserver(([entry]) => setNear(entry?.isIntersecting ?? false), {
+      rootMargin: margin,
+    });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref, margin]);
+  return near;
+}
+
+/** What this browser can show. `null` until we are in one. */
+export function useStageSupport() {
+  const [support, setSupport] = useState<{ webgl: boolean; still: boolean } | null>(null);
+  useEffect(() => {
+    let webgl = false;
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      webgl = Boolean(gl);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl = false;
+    }
+    setSupport({
+      webgl,
+      still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }, []);
+  return support;
+}
+
+/** Runs `read` once per frame while the page scrolls or resizes. */
+export function useScrollFrame(read: () => void) {
+  useEffect(() => {
+    let frame = 0;
+    const queue = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    queue();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
+  }, [read]);
+}
