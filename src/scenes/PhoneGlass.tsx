@@ -11,7 +11,7 @@ const BRUSH = 0.13; // share of the screen's width
 const REFOG_EVERY = 0.5; // seconds
 const REFOG_ALPHA = 0.035;
 const INTRO_SECONDS = 2.6;
-const MAX_DPR = 0.8;
+const MAX_DPR = 0.65;
 const MIN_FRAME = 1000 / 30;
 
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
@@ -406,6 +406,14 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       before = 0;
       frame = requestAnimationFrame(draw);
     };
+    let scrollStop = 0;
+    const pauseForScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      before = 0;
+      window.clearTimeout(scrollStop);
+      scrollStop = window.setTimeout(start, 140);
+    };
 
     measure();
     glass.upload(3, drawGrime());
@@ -424,6 +432,7 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       layWords();
     });
     resize.observe(canvas);
+    window.addEventListener("scroll", pauseForScroll, { passive: true });
     const lost = (e: Event) => {
       e.preventDefault();
       alive = false;
@@ -435,8 +444,10 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     return () => {
       alive = false;
       wake.current = () => {};
+      window.clearTimeout(scrollStop);
       cancelAnimationFrame(frame);
       resize.disconnect();
+      window.removeEventListener("scroll", pauseForScroll);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", lift);

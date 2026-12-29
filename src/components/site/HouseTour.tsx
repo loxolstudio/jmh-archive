@@ -51,6 +51,7 @@ export function HouseTour() {
   if (near && !wanted) setWanted(true);
 
   const read = useCallback(() => {
+    if (!near) return;
     // on phones the model sits above the words, so the reading line is lower
     const line = window.innerHeight * (window.innerWidth < 1024 ? 0.8 : 0.6);
     let current = -1;
@@ -58,7 +59,7 @@ export function HouseTour() {
       if (el && el.getBoundingClientRect().top < line) current = i;
     });
     setStep(current);
-  }, []);
+  }, [near]);
   useScrollFrame(read);
 
   return (
