@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useNearScreen, useScrollFrame, useStageSupport } from "@/hooks/use-stage";
+import { PhoneGlass } from "@/scenes/PhoneGlass";
 import { WHATSAPP } from "@/lib/quote";
 import { cn } from "@/lib/utils";
 import { WhatsAppButton } from "./Marks";
@@ -30,13 +31,22 @@ export function Hero() {
 
   return (
     <section id="top" ref={section} className="relative h-[190svh] md:h-[230svh]">
-      <div
-        className="sticky top-0 h-svh overflow-hidden"
-        style={{
-          background:
-            "radial-gradient(circle at 60% 28%, color-mix(in oklab, var(--water-deep) calc((1 - var(--p, 0)) * 38%), transparent), transparent 62%), color-mix(in oklab, var(--background) calc(var(--p, 0) * 100%), var(--night))",
-        }}
-      >
+      <div className="sticky top-0 h-svh overflow-hidden bg-night">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-background"
+          style={{ opacity: "var(--p, 0)", willChange: "opacity" }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            opacity: "calc(1 - var(--p, 0))",
+            willChange: "opacity",
+            background:
+              "radial-gradient(circle at 60% 28%, color-mix(in oklab, var(--water-deep) 38%, transparent), transparent 62%)",
+          }}
+        />
         {support?.webgl && (
           <div
             data-scene-ready={ready || undefined}
@@ -45,20 +55,30 @@ export function Hero() {
               ready ? "opacity-100" : "opacity-0",
             )}
           >
-            <Suspense fallback={null}>
-              <HeroScene
+            {support.phone ? (
+              <PhoneGlass
                 progress={progress}
+                headline={headline}
                 still={support.still}
                 running={running}
                 onReady={onReady}
               />
-            </Suspense>
+            ) : (
+              <Suspense fallback={null}>
+                <HeroScene
+                  progress={progress}
+                  still={support.still}
+                  running={running}
+                  onReady={onReady}
+                />
+              </Suspense>
+            )}
           </div>
         )}
         {support && !support.webgl && (
           <p
             aria-hidden
-            className="absolute inset-x-4 top-[18svh] font-display text-[17vw] leading-[0.86] font-extrabold text-on-night opacity-(--out) md:top-[14svh] md:text-[12vw]"
+            className="absolute inset-x-4 top-[18svh] font-display text-[17vw] leading-[0.86] font-extrabold text-on-night opacity-(--out)"
           >
             CRYSTAL <span className="block text-right">CLEAN</span>
           </p>
@@ -103,9 +123,7 @@ export function Hero() {
           }}
         >
           <p className="max-w-[12ch] text-center font-display text-[3rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-balance text-foreground sm:text-7xl lg:text-[7.5rem]">
-            {support?.phone
-              ? "Crystal-clear windows, without the fuss."
-              : "Oh look, it’s sunny out."}
+            Oh look, it’s sunny out.
           </p>
         </div>
       </div>
