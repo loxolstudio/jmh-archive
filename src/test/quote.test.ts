@@ -11,7 +11,7 @@ describe("WhatsApp quote", () => {
         property: "home",
       }),
     ).toBe(
-      "Hi JMH, could I get a free quote for windows, gutters and solar panels? It's a home in Pelsall, regular clean.",
+      "Hi, how much would it be for windows, gutters and solar panels please? It's a home in Pelsall. I'd like it done regularly.",
     );
   });
 

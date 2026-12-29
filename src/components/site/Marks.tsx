@@ -16,7 +16,7 @@ export function WhatsAppButton({ className, children, ...props }: ComponentProps
       target="_blank"
       rel="noreferrer"
       className={cn(
-        "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-whatsapp px-6 text-[0.95rem] font-semibold text-night transition-[filter,transform] duration-300 hover:brightness-110 active:scale-[0.98]",
+        "inline-flex min-h-12 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-whatsapp px-6 text-[0.95rem] font-semibold text-night transition-[filter,transform] duration-300 hover:brightness-110 active:scale-[0.98]",
         className,
       )}
       {...props}

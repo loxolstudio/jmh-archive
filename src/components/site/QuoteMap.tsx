@@ -26,8 +26,8 @@ const BASE = TOWNS[3];
 
 const chip =
   "min-h-11 rounded-full border px-4 text-[0.95rem] font-medium transition-colors duration-200";
-const chipOn = "border-water bg-water text-night";
-const chipOff = "border-hairline text-on-night hover:border-on-night-soft";
+const chipOn = "border-foreground bg-sun text-foreground";
+const chipOff = "border-foreground/25 bg-card text-foreground hover:border-foreground";
 
 function Pair<T extends string>({
   label,
@@ -44,7 +44,7 @@ function Pair<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="grid grid-cols-2 rounded-full border border-hairline p-1"
+      className="grid grid-cols-2 rounded-full border border-foreground/25 p-1"
     >
       {options.map(([key, text]) => (
         <button
@@ -54,7 +54,9 @@ function Pair<T extends string>({
           onClick={() => onChange(key)}
           className={cn(
             "min-h-11 rounded-full px-2 text-[0.95rem] font-medium transition-colors duration-200",
-            value === key ? "bg-on-night text-night" : "text-on-night-soft hover:text-on-night",
+            value === key
+              ? "bg-sun text-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {text}
@@ -80,11 +82,14 @@ export function QuoteMap() {
     });
 
   return (
-    <section id="quote" className="bg-night text-on-night">
+    <section id="quote" className="bg-sun text-foreground">
       <div className="mx-auto max-w-[88rem] px-5 pt-20 md:px-12 md:pt-32">
         <h2 className="rise max-w-[14ch] font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.035em] text-balance md:text-7xl">
-          Where are you, and what needs doing?
+          Want a price? Just ask.
         </h2>
+        <p className="mt-5 max-w-[40ch] text-lg leading-relaxed">
+          Tap where you live, then what needs doing. We’ll write the message, you just press send.
+        </p>
 
         <div className="mt-10 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:gap-16">
           <div>
@@ -97,7 +102,7 @@ export function QuoteMap() {
                 aria-hidden
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
-                className="absolute inset-0 size-full text-hairline"
+                className="absolute inset-0 size-full text-foreground/30"
               >
                 {TOWNS.map((t) => (
                   <line
@@ -128,8 +133,8 @@ export function QuoteMap() {
                   >
                     <span
                       className={cn(
-                        "bead block transition-transform duration-500 group-hover:scale-110",
-                        on && "scale-110 ring-2 ring-water ring-offset-4 ring-offset-night",
+                        "bead-day block transition-transform duration-500 group-hover:scale-110",
+                        on && "scale-110 ring-3 ring-foreground ring-offset-4 ring-offset-sun",
                       )}
                       style={{ width: t.size, height: t.size * 1.06 }}
                     />
@@ -139,7 +144,7 @@ export function QuoteMap() {
                     <span
                       className={cn(
                         "font-mono text-xs font-medium",
-                        on ? "text-water" : "text-on-night-soft",
+                        on && "underline underline-offset-4",
                       )}
                     >
                       {t.code}
@@ -150,20 +155,16 @@ export function QuoteMap() {
             </div>
             <button
               type="button"
-              aria-pressed={request.area === "the surrounding area"}
-              onClick={() => set({ area: "the surrounding area" })}
-              className={cn(
-                chip,
-                "mt-6",
-                request.area === "the surrounding area" ? chipOn : chipOff,
-              )}
+              aria-pressed={request.area === "the Walsall area"}
+              onClick={() => set({ area: "the Walsall area" })}
+              className={cn(chip, "mt-6", request.area === "the Walsall area" ? chipOn : chipOff)}
             >
               Somewhere else nearby
             </button>
           </div>
 
-          <div className="self-center rounded-[2rem] glass-night p-5 md:p-9">
-            <p className="font-semibold">Tick what you need</p>
+          <div className="self-center rounded-[2rem] border border-foreground/10 bg-card p-5 md:p-9">
+            <p className="font-semibold">What needs doing?</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {JOBS.map((job) => {
                 const on = request.jobs.includes(job);
@@ -203,32 +204,32 @@ export function QuoteMap() {
             <p
               aria-live="polite"
               data-testid="quote-message"
-              className="mt-7 min-h-[7.5rem] rounded-2xl rounded-br-sm border border-hairline bg-night/60 p-5 leading-relaxed text-on-night"
+              className="mt-7 min-h-[7.5rem] rounded-2xl rounded-br-sm bg-muted p-5 leading-relaxed"
             >
               {quoteMessage(request)}
             </p>
             <WhatsAppButton href={quoteLink(request)} className="mt-4 min-h-14 w-full text-base">
               Send it on WhatsApp
             </WhatsAppButton>
-            <p className="mt-4 text-center text-sm text-on-night-soft">
-              Quotes are free and there’s no obligation.
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              It’s free to ask, and you don’t have to go ahead.
             </p>
           </div>
         </div>
       </div>
 
       <footer className="mx-auto mt-20 max-w-[88rem] px-5 pb-32 md:mt-32 md:px-12 md:pb-12">
-        <div className="grid gap-8 border-t border-hairline pt-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <div className="grid gap-8 border-t border-foreground/25 pt-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <a
             href={PHONE_HREF}
-            className="font-display text-[7.4vw] leading-none font-extrabold tracking-[-0.04em] whitespace-nowrap transition-colors hover:text-water sm:text-6xl lg:text-[clamp(3.75rem,5.6vw,6rem)]"
+            className="font-display text-[7.4vw] leading-none font-extrabold tracking-[-0.04em] whitespace-nowrap transition-opacity hover:opacity-70 sm:text-6xl lg:text-[clamp(3.75rem,5.6vw,6rem)]"
           >
             {PHONE_DISPLAY}
           </a>
-          <address className="flex flex-col text-on-night-soft not-italic md:items-end">
+          <address className="flex flex-col not-italic md:items-end">
             <a
               href={`mailto:${EMAIL}`}
-              className="inline-flex min-h-11 items-center hover:text-on-night"
+              className="inline-flex min-h-11 items-center hover:underline"
             >
               {EMAIL}
             </a>
@@ -236,13 +237,13 @@ export function QuoteMap() {
               href={FACEBOOK}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-11 items-center hover:text-on-night"
+              className="inline-flex min-h-11 items-center hover:underline"
             >
               Facebook
             </a>
             <span className="mt-2 text-sm">
               JMH Crystal Clean, Pelsall, Walsall{" "}
-              <span className="font-mono text-xs font-medium text-water">WS3</span>
+              <span className="font-mono text-xs font-medium">WS3</span>
             </span>
           </address>
         </div>

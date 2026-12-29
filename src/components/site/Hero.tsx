@@ -67,13 +67,13 @@ export function Hero() {
           style={{ opacity: "var(--out, 1)" }}
         >
           <div className="mx-auto grid w-full max-w-[84rem] gap-4 md:grid-cols-[minmax(0,1fr)_24rem] md:items-end md:gap-12">
-            <h1 className="max-w-[13ch] font-display text-[2.35rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.6rem]">
-              You won’t know the glass is there.
+            <h1 className="max-w-[15ch] font-display text-[2rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.6rem]">
+              When did you last get your windows done?
             </h1>
             <div className="md:pb-2">
               <p className="max-w-[40ch] text-[0.95rem] leading-relaxed text-on-night-soft md:text-base">
-                Pure-water window, gutter and solar panel cleaning across Pelsall, Walsall and
-                Cannock.
+                We’re JMH, window cleaners from Pelsall. We do gutters, conservatories and solar
+                panels too, all round Walsall and Cannock.
               </p>
               <div className="mt-6 hidden items-center gap-6 md:flex">
                 <WhatsAppButton href={WHATSAPP} className="pointer-events-auto">
@@ -83,7 +83,7 @@ export function Hero() {
               </div>
               {ready && (
                 <p className="mt-3 text-sm font-medium text-water md:hidden">
-                  Go on, wipe the glass with your finger.
+                  Bit mucky, that glass. Give it a wipe.
                 </p>
               )}
             </div>
@@ -98,7 +98,7 @@ export function Hero() {
           }}
         >
           <p className="max-w-[12ch] text-center font-display text-[2.9rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-balance text-foreground sm:text-7xl lg:text-[7.5rem]">
-            Then the light gets in.
+            Oh look, it’s sunny out.
           </p>
         </div>
       </div>

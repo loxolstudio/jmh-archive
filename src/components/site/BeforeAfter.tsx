@@ -7,11 +7,11 @@ export function BeforeAfter() {
   return (
     <section id="before-after" className="scroll-mt-20 bg-background py-16 md:py-28">
       <div className="mx-auto flex max-w-[88rem] flex-col gap-4 px-5 pb-8 md:flex-row md:items-end md:justify-between md:px-12 md:pb-12">
-        <h2 className="rise max-w-[11ch] font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.035em] md:text-7xl">
-          Drag the dirt off.
+        <h2 className="rise max-w-[13ch] font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.035em] md:text-7xl">
+          You stop noticing the dirt.
         </h2>
         <p className="max-w-[38ch] text-lg leading-relaxed text-muted-foreground">
-          Pull the blade across. Same bay window, same morning light, one wash apart.
+          Then somebody cleans it. Drag the handle and see for yourself.
         </p>
       </div>
 
@@ -70,7 +70,7 @@ export function BeforeAfter() {
         />
       </div>
       <p className="mx-auto max-w-[88rem] px-5 pt-4 text-sm text-muted-foreground md:px-12">
-        Example image, to show the kind of difference a wash makes.
+        This one’s an example picture, not one of our jobs.
       </p>
     </section>
   );

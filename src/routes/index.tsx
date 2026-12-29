@@ -9,7 +9,7 @@ import { EMAIL, FACEBOOK } from "@/lib/quote";
 
 const title = "JMH Crystal Clean | Window, gutter & solar cleaning, Walsall";
 const description =
-  "Pure-water window, gutter, fascia, conservatory and solar panel cleaning across Pelsall, Walsall and Cannock. Free, no-obligation quotes on WhatsApp.";
+  "Window cleaners from Pelsall. We do windows, gutters, fascias, conservatories and solar panels across Walsall and Cannock. Message us for a free quote.";
 
 const business = {
   "@context": "https://schema.org",

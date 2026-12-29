@@ -7,27 +7,27 @@ const HouseScene = lazy(() => import("@/scenes/HouseScene"));
 const STEPS = [
   {
     name: "Windows",
-    body: "Glass, frames, sills and doors, all washed with pure water and left with a spotless, streak-free shine.",
+    body: "Not just the glass. We do the frames, the sills and the doors as well, and it all dries without streaks.",
     badge: "Pure-water clean",
   },
   {
     name: "Gutters",
-    body: "Leaves, moss and debris vacuumed out safely, so rain runs down the pipe instead of over the edge and into your walls.",
+    body: "Does it pour over the edge when it rains? They’re probably blocked. We vacuum out the leaves and moss before you end up with damp.",
     badge: "Gutter vacuum",
   },
   {
     name: "Fascias & soffits",
-    body: "The whole roofline brought back. It’s the first thing you see from the road and the last thing anyone gets round to.",
+    body: "The boards under the edge of your roof. If yours used to be white and now they’re a bit green, that’s us.",
     badge: "Roofline",
   },
   {
     name: "Conservatory",
-    body: "Roof and frame, both done properly. The room underneath gets its daylight back.",
+    body: "Nobody wants to sit under a green roof. We clean the top and all the frames, so you can see the sky again.",
     badge: "Roof + frame",
   },
   {
     name: "Solar panels",
-    body: "Panels do their best work when the sun can reach them. Pure-water care keeps the grime out of the way.",
+    body: "You paid good money for them. Dirt blocks the sun, so we wash it off with pure water.",
     badge: "Pure-water clean",
   },
 ] as const;
@@ -56,11 +56,11 @@ export function HouseTour() {
     <section id="jobs" ref={section} className="relative bg-background">
       <div className="mx-auto max-w-[88rem] px-5 pt-24 md:px-12 md:pt-28">
         <h2 className="max-w-[15ch] font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.035em] text-balance md:text-7xl">
-          One house, five jobs. Scroll and we’ll clean it.
+          Here’s what we do.
         </h2>
         <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-muted-foreground">
-          Homes and businesses, as a one-off or on a regular round. Have the lot done or just the
-          bit that’s bugging you.
+          Keep scrolling and watch this house get clean. We do homes and businesses, one-offs or
+          regular. Have one job done or have the lot.
         </p>
       </div>
 

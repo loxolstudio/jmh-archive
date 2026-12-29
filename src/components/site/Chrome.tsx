@@ -6,20 +6,18 @@ import { cn } from "@/lib/utils";
 import { WhatsAppButton } from "./Marks";
 
 const LINKS = [
-  ["The five jobs", "#jobs"],
+  ["What we do", "#jobs"],
   ["Before & after", "#before-after"],
-  ["Where we clean", "#quote"],
+  ["Get a price", "#quote"],
 ] as const;
 
 export function SiteHeader() {
   const [dark, setDark] = useState(true);
   const read = useCallback(() => {
     const hero = document.getElementById("top");
-    const quote = document.getElementById("quote");
     const box = hero?.getBoundingClientRect();
     // the hero is night for its first two thirds, then daylight
-    const overHero = box ? -box.top < (box.height - window.innerHeight) * 0.66 : false;
-    setDark(overHero || (quote?.getBoundingClientRect().top ?? 1) < 40);
+    setDark(box ? -box.top < (box.height - window.innerHeight) * 0.66 : false);
   }, []);
   useScrollFrame(read);
 
@@ -62,7 +60,7 @@ export function ActionBar() {
   return (
     <nav
       aria-label="Get in touch"
-      className="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-full glass-night p-2 text-on-night md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-full glass-day p-2 text-foreground md:hidden"
     >
       <a
         href={PHONE_HREF}
@@ -71,7 +69,7 @@ export function ActionBar() {
         <Phone aria-hidden className="size-[1.1rem]" />
         Call
       </a>
-      <WhatsAppButton href={WHATSAPP}>Free WhatsApp quote</WhatsAppButton>
+      <WhatsAppButton href={WHATSAPP}>Get a free quote</WhatsAppButton>
     </nav>
   );
 }
