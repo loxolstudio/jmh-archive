@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /**
  * An architect's model of a house. Each part starts grubby and comes up clean
@@ -11,7 +20,12 @@ export interface HouseProps {
   step: number;
   still: boolean;
   running: boolean;
+  /** phones redraw only while something is moving */
+  phone: boolean;
+  onDrawn: () => void;
 }
+
+type PartProps = Pick<HouseProps, "step" | "still" | "phone">;
 
 const W = 3.3; // house width
 const D = 2.5; // depth
@@ -240,7 +254,44 @@ function Leaves({ wash, m }: { wash: RefObject<number[]>; m: Materials }) {
   );
 }
 
-function House({ step, still }: Omit<HouseProps, "running">) {
+/**
+ * Joins everything that shares a material into one mesh. The house is about two
+ * hundred small parts; drawn one at a time they are what makes a phone stutter.
+ */
+function Joined({ children }: { children: ReactNode }) {
+  const parts = useRef<THREE.Group>(null);
+  const [joined, setJoined] = useState<THREE.Group | null>(null);
+  useLayoutEffect(() => {
+    const source = parts.current;
+    if (!source) return;
+    source.updateWorldMatrix(true, true);
+    const home = source.matrixWorld.clone().invert();
+    const piles = new Map<THREE.Material, { shapes: THREE.BufferGeometry[]; casts: boolean }>();
+    source.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+      const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      const shape = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      shape.applyMatrix4(home.clone().multiply(mesh.matrixWorld));
+      const pile = piles.get(mesh.material) ?? { shapes: [], casts: false };
+      pile.shapes.push(shape);
+      pile.casts ||= mesh.castShadow;
+      piles.set(mesh.material, pile);
+    });
+    const group = new THREE.Group();
+    piles.forEach(({ shapes, casts }, material) => {
+      const mesh = new THREE.Mesh(mergeGeometries(shapes), material);
+      shapes.forEach((s) => s.dispose());
+      mesh.castShadow = casts;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    });
+    setJoined(group);
+    return () => group.children.forEach((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  }, []);
+  return joined ? <primitive object={joined} /> : <group ref={parts}>{children}</group>;
+}
+
+function House({ step, still }: PartProps) {
   const m = useMaterials();
   const wash = useRef([0, 0, 0, 0, 0]);
   const gable = useMemo(() => {
@@ -260,12 +311,15 @@ function House({ step, still }: Omit<HouseProps, "running">) {
     m.washed.gutter.material.side = THREE.DoubleSide;
   }, [m]);
 
+  const { invalidate } = useThree();
   useFrame((_, raw) => {
     const delta = Math.min(raw, 0.05);
+    let moving = false;
     for (let i = 0; i < 5; i++) {
       const goal = step >= i ? 1 : 0;
       const now = wash.current[i] ?? 0;
       wash.current[i] = still ? goal : THREE.MathUtils.damp(now, goal, 1.7, delta);
+      if (Math.abs(goal - now) > 0.004) moving = true;
     }
     for (const part of Object.values(m.washed)) {
       const k = wash.current[part.step] ?? 0;
@@ -278,7 +332,9 @@ function House({ step, still }: Omit<HouseProps, "running">) {
         3,
         delta,
       );
+      if (Math.abs(part.material.emissiveIntensity - lit) > 0.004) moving = true;
     }
+    if (moving) invalidate();
   });
 
   const slopeMid: [number, number, number] = [
@@ -293,217 +349,224 @@ function House({ step, still }: Omit<HouseProps, "running">) {
 
   return (
     <group>
-      {/* walls and roof */}
-      <mesh position={[0, H / 2, 0]} material={m.wall} castShadow receiveShadow>
-        <boxGeometry args={[W, H, D]} />
-      </mesh>
-      <mesh
-        geometry={gable}
-        material={m.gable}
-        position={[-W / 2, H, 0]}
-        rotation={[0, Math.PI / 2, 0]}
-        castShadow
-      />
-      {[1, -1].map((side) => (
-        <Box
-          key={side}
-          at={[0, slopeMid[1], slopeMid[2] * side]}
-          size={[W + OVER * 2, 0.07, SLOPE + 0.04]}
-          rotation={[PITCH * side, 0, 0]}
-          material={m.roof}
-        />
-      ))}
-      <Box at={[0, H + RISE + 0.07, 0]} size={[W + OVER * 2, 0.08, 0.16]} material={m.roof} />
-      <Box at={[1.15, H + RISE + 0.12, -0.25]} size={[0.42, 0.85, 0.36]} material={m.wall} />
-      {[-0.1, 0.1].map((x) => (
-        <mesh key={x} position={[1.15 + x, H + RISE + 0.62, -0.25]} material={m.roof} castShadow>
-          <cylinderGeometry args={[0.055, 0.07, 0.2, 14]} />
-        </mesh>
-      ))}
-
-      {/* roofline: fascia, soffit, bargeboards, gutter, downpipe */}
-      <Box
-        at={[0, EAVES_Y - 0.05, EAVES_Z - 0.03]}
-        size={[W + OVER * 2, 0.2, 0.05]}
-        material={m.washed.fascia.material}
-      />
-      <Box
-        at={[0, EAVES_Y - 0.14, EAVES_Z - OVER / 2 - 0.02]}
-        size={[W + OVER * 2, 0.03, OVER]}
-        material={m.washed.fascia.material}
-      />
-      {[-1, 1].flatMap((x) =>
-        [1, -1].map((z) => (
-          <Box
-            key={`${x}${z}`}
-            at={[x * (W / 2 + OVER), slopeMid[1] - 0.09, slopeMid[2] * z]}
-            size={[0.045, 0.19, SLOPE]}
-            rotation={[PITCH * z, 0, 0]}
-            material={m.washed.fascia.material}
-          />
-        )),
-      )}
-      <mesh
-        geometry={gutter}
-        material={m.washed.gutter.material}
-        position={[0, EAVES_Y + 0.05, EAVES_Z + 0.075]}
-        rotation={[0, 0, Math.PI / 2]}
-        castShadow
-      />
       <Leaves wash={wash} m={m} />
-      <mesh
-        position={[-W / 2 + 0.1, EAVES_Y / 2 - 0.06, D / 2 + 0.06]}
-        material={m.washed.gutter.material}
-        castShadow
-      >
-        <cylinderGeometry args={[0.04, 0.04, EAVES_Y - 0.2, 12]} />
-      </mesh>
-      <mesh
-        position={[-W / 2 + 0.1, EAVES_Y - 0.1, D / 2 + 0.17]}
-        rotation={[0.95, 0, 0]}
-        material={m.washed.gutter.material}
-      >
-        <cylinderGeometry args={[0.04, 0.04, 0.3, 12]} />
-      </mesh>
-
-      {/* front windows, bay, door */}
-      <Window at={[-0.85, 1.5, D / 2]} w={1.05} h={0.66} lights={3} m={m} />
-      <Window at={[0.85, 1.5, D / 2]} w={0.8} h={0.66} lights={2} m={m} />
-      <Box at={[-0.78, 0.24, D / 2 + 0.14]} size={[1.2, 0.48, 0.3]} material={m.wall} />
-      <Box at={[-0.78, 1.06, D / 2 + 0.15]} size={[1.36, 0.07, 0.42]} material={m.roof} />
-      <Window at={[-0.78, 0.78, D / 2 + 0.27]} w={1.14} h={0.52} lights={3} m={m} />
-      <Window
-        at={[-1.35, 0.78, D / 2 + 0.13]}
-        w={0.26}
-        h={0.52}
-        lights={1}
-        m={m}
-        turn={-Math.PI / 2}
-      />
-      <Window
-        at={[-0.21, 0.78, D / 2 + 0.13]}
-        w={0.26}
-        h={0.52}
-        lights={1}
-        m={m}
-        turn={Math.PI / 2}
-      />
-      <Box
-        at={[0.85, 0.5, D / 2 + 0.02]}
-        size={[0.54, 0.98, 0.06]}
-        material={m.washed.frames.material}
-      />
-      <Box at={[0.85, 0.48, D / 2 + 0.05]} size={[0.43, 0.9, 0.05]} material={m.door} />
-      <mesh position={[0.85, 0.72, D / 2 + 0.08]} material={m.washed.glass.material}>
-        <boxGeometry args={[0.2, 0.26, 0.01]} />
-      </mesh>
-      <Box at={[0.85, 0.03, D / 2 + 0.2]} size={[0.8, 0.06, 0.4]} material={m.plaster} />
-
-      {/* conservatory */}
-      <group position={[cx, 0, 0.12]}>
-        <Box at={[cw / 2, 0.14, 0]} size={[cw, 0.28, cd]} material={m.wall} />
-        {[-1, 1].map((z) => (
-          <mesh
-            key={z}
-            position={[cw / 2, 0.28 + (ch - 0.28) / 2, (z * cd) / 2]}
-            material={m.washed.conGlass.material}
-          >
-            <planeGeometry args={[cw, ch - 0.28]} />
+      <Joined>
+        {/* walls and roof */}
+        <mesh position={[0, H / 2, 0]} material={m.wall} castShadow receiveShadow>
+          <boxGeometry args={[W, H, D]} />
+        </mesh>
+        <mesh
+          geometry={gable}
+          material={m.gable}
+          position={[-W / 2, H, 0]}
+          rotation={[0, Math.PI / 2, 0]}
+          castShadow
+        />
+        {[1, -1].map((side) => (
+          <Box
+            key={side}
+            at={[0, slopeMid[1], slopeMid[2] * side]}
+            size={[W + OVER * 2, 0.07, SLOPE + 0.04]}
+            rotation={[PITCH * side, 0, 0]}
+            material={m.roof}
+          />
+        ))}
+        <Box at={[0, H + RISE + 0.07, 0]} size={[W + OVER * 2, 0.08, 0.16]} material={m.roof} />
+        <Box at={[1.15, H + RISE + 0.12, -0.25]} size={[0.42, 0.85, 0.36]} material={m.wall} />
+        {[-0.1, 0.1].map((x) => (
+          <mesh key={x} position={[1.15 + x, H + RISE + 0.62, -0.25]} material={m.roof} castShadow>
+            <cylinderGeometry args={[0.055, 0.07, 0.2, 14]} />
           </mesh>
         ))}
-        <mesh
-          position={[cw, 0.28 + (ch - 0.28) / 2, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          material={m.washed.conGlass.material}
-        >
-          <planeGeometry args={[cd, ch - 0.28]} />
-        </mesh>
-        {[0, 1, 2, 3].flatMap((i) =>
-          [-1, 1].map((z) => (
+
+        {/* roofline: fascia, soffit, bargeboards, gutter, downpipe */}
+        <Box
+          at={[0, EAVES_Y - 0.05, EAVES_Z - 0.03]}
+          size={[W + OVER * 2, 0.2, 0.05]}
+          material={m.washed.fascia.material}
+        />
+        <Box
+          at={[0, EAVES_Y - 0.14, EAVES_Z - OVER / 2 - 0.02]}
+          size={[W + OVER * 2, 0.03, OVER]}
+          material={m.washed.fascia.material}
+        />
+        {[-1, 1].flatMap((x) =>
+          [1, -1].map((z) => (
             <Box
-              key={`${i}${z}`}
-              at={[(i * cw) / 3 + (i === 0 ? 0.03 : 0), ch / 2 + 0.12, (z * cd) / 2]}
+              key={`${x}${z}`}
+              at={[x * (W / 2 + OVER), slopeMid[1] - 0.09, slopeMid[2] * z]}
+              size={[0.045, 0.19, SLOPE]}
+              rotation={[PITCH * z, 0, 0]}
+              material={m.washed.fascia.material}
+            />
+          )),
+        )}
+        <mesh
+          geometry={gutter}
+          material={m.washed.gutter.material}
+          position={[0, EAVES_Y + 0.05, EAVES_Z + 0.075]}
+          rotation={[0, 0, Math.PI / 2]}
+          castShadow
+        />
+        <mesh
+          position={[-W / 2 + 0.1, EAVES_Y / 2 - 0.06, D / 2 + 0.06]}
+          material={m.washed.gutter.material}
+          castShadow
+        >
+          <cylinderGeometry args={[0.04, 0.04, EAVES_Y - 0.2, 12]} />
+        </mesh>
+        <mesh
+          position={[-W / 2 + 0.1, EAVES_Y - 0.1, D / 2 + 0.17]}
+          rotation={[0.95, 0, 0]}
+          material={m.washed.gutter.material}
+        >
+          <cylinderGeometry args={[0.04, 0.04, 0.3, 12]} />
+        </mesh>
+
+        {/* front windows, bay, door */}
+        <Window at={[-0.85, 1.5, D / 2]} w={1.05} h={0.66} lights={3} m={m} />
+        <Window at={[0.85, 1.5, D / 2]} w={0.8} h={0.66} lights={2} m={m} />
+        <Box at={[-0.78, 0.24, D / 2 + 0.14]} size={[1.2, 0.48, 0.3]} material={m.wall} />
+        <Box at={[-0.78, 1.06, D / 2 + 0.15]} size={[1.36, 0.07, 0.42]} material={m.roof} />
+        <Window at={[-0.78, 0.78, D / 2 + 0.27]} w={1.14} h={0.52} lights={3} m={m} />
+        <Window
+          at={[-1.35, 0.78, D / 2 + 0.13]}
+          w={0.26}
+          h={0.52}
+          lights={1}
+          m={m}
+          turn={-Math.PI / 2}
+        />
+        <Window
+          at={[-0.21, 0.78, D / 2 + 0.13]}
+          w={0.26}
+          h={0.52}
+          lights={1}
+          m={m}
+          turn={Math.PI / 2}
+        />
+        <Box
+          at={[0.85, 0.5, D / 2 + 0.02]}
+          size={[0.54, 0.98, 0.06]}
+          material={m.washed.frames.material}
+        />
+        <Box at={[0.85, 0.48, D / 2 + 0.05]} size={[0.43, 0.9, 0.05]} material={m.door} />
+        <mesh position={[0.85, 0.72, D / 2 + 0.08]} material={m.washed.glass.material}>
+          <boxGeometry args={[0.2, 0.26, 0.01]} />
+        </mesh>
+        <Box at={[0.85, 0.03, D / 2 + 0.2]} size={[0.8, 0.06, 0.4]} material={m.plaster} />
+
+        {/* conservatory */}
+        <group position={[cx, 0, 0.12]}>
+          <Box at={[cw / 2, 0.14, 0]} size={[cw, 0.28, cd]} material={m.wall} />
+          {[-1, 1].map((z) => (
+            <mesh
+              key={z}
+              position={[cw / 2, 0.28 + (ch - 0.28) / 2, (z * cd) / 2]}
+              material={m.washed.conGlass.material}
+            >
+              <planeGeometry args={[cw, ch - 0.28]} />
+            </mesh>
+          ))}
+          <mesh
+            position={[cw, 0.28 + (ch - 0.28) / 2, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            material={m.washed.conGlass.material}
+          >
+            <planeGeometry args={[cd, ch - 0.28]} />
+          </mesh>
+          {[0, 1, 2, 3].flatMap((i) =>
+            [-1, 1].map((z) => (
+              <Box
+                key={`${i}${z}`}
+                at={[(i * cw) / 3 + (i === 0 ? 0.03 : 0), ch / 2 + 0.12, (z * cd) / 2]}
+                size={[0.055, ch - 0.24, 0.055]}
+                material={m.washed.conFrame.material}
+              />
+            )),
+          )}
+          {[-1, 0, 1].map((i) => (
+            <Box
+              key={i}
+              at={[cw, ch / 2 + 0.12, (i * cd) / 4]}
               size={[0.055, ch - 0.24, 0.055]}
               material={m.washed.conFrame.material}
             />
-          )),
-        )}
-        {[-1, 0, 1].map((i) => (
-          <Box
-            key={i}
-            at={[cw, ch / 2 + 0.12, (i * cd) / 4]}
-            size={[0.055, ch - 0.24, 0.055]}
-            material={m.washed.conFrame.material}
-          />
-        ))}
-        {[-1, 1].map((z) => (
-          <Box
-            key={z}
-            at={[cw / 2, ch, (z * cd) / 2]}
-            size={[cw + 0.06, 0.07, 0.07]}
-            material={m.washed.conFrame.material}
-          />
-        ))}
-        <Box
-          at={[cw, ch, 0]}
-          size={[0.08, 0.08, cd + 0.08]}
-          material={m.washed.conFrame.material}
-        />
-        <group position={[cw / 2, ch + 0.24, 0]} rotation={[0, 0, -conPitch]}>
-          <mesh material={m.washed.conRoof.material} castShadow>
-            <boxGeometry args={[conLen, 0.025, cd + 0.08]} />
-          </mesh>
-          {[-2, -1, 0, 1, 2].map((i) => (
+          ))}
+          {[-1, 1].map((z) => (
             <Box
-              key={i}
-              at={[0, 0.025, (i * cd) / 4]}
-              size={[conLen, 0.04, 0.045]}
+              key={z}
+              at={[cw / 2, ch, (z * cd) / 2]}
+              size={[cw + 0.06, 0.07, 0.07]}
               material={m.washed.conFrame.material}
             />
           ))}
-        </group>
-      </group>
-
-      {/* solar array, lying on the front slope */}
-      <group position={[-0.42, slopeMid[1] + 0.04, slopeMid[2]]} rotation={[PITCH, 0, 0]}>
-        {[0, 1, 2].flatMap((c) =>
-          [0, 1].map((r) => (
-            <group key={`${c}${r}`} position={[(c - 1) * 0.62, 0.065, (r - 0.5) * 0.68]}>
+          <Box
+            at={[cw, ch, 0]}
+            size={[0.08, 0.08, cd + 0.08]}
+            material={m.washed.conFrame.material}
+          />
+          <group position={[cw / 2, ch + 0.24, 0]} rotation={[0, 0, -conPitch]}>
+            <mesh material={m.washed.conRoof.material} castShadow>
+              <boxGeometry args={[conLen, 0.025, cd + 0.08]} />
+            </mesh>
+            {[-2, -1, 0, 1, 2].map((i) => (
               <Box
-                at={[0, 0, 0]}
-                size={[0.59, 0.035, 0.65]}
-                material={m.washed.solarLine.material}
+                key={i}
+                at={[0, 0.025, (i * cd) / 4]}
+                size={[conLen, 0.04, 0.045]}
+                material={m.washed.conFrame.material}
               />
-              {[0, 1, 2].flatMap((x) =>
-                [0, 1, 2, 3].map((z) => (
-                  <mesh
-                    key={`${x}${z}`}
-                    position={[(x - 1) * 0.185, 0.021, (z - 1.5) * 0.155]}
-                    material={m.washed.solar.material}
-                  >
-                    <boxGeometry args={[0.178, 0.008, 0.148]} />
-                  </mesh>
-                )),
-              )}
-            </group>
-          )),
-        )}
-      </group>
+            ))}
+          </group>
+        </group>
 
-      {/* garden */}
-      {[-2.15, -2.5, -2.05].map((x, i) => (
-        <mesh key={i} position={[x, 0.2 + i * 0.05, 1.5 - i * 0.62]} material={m.green} castShadow>
-          <icosahedronGeometry args={[0.26 + i * 0.06, 4]} />
-        </mesh>
-      ))}
-      <group position={[-2.6, 0, -0.9]}>
-        <mesh position={[0, 0.55, 0]} material={m.plaster} castShadow>
-          <cylinderGeometry args={[0.05, 0.08, 1.1, 10]} />
-        </mesh>
-        <mesh position={[0, 1.6, 0]} material={m.green} castShadow scale={[1, 1.25, 1]}>
-          <icosahedronGeometry args={[0.66, 5]} />
-        </mesh>
-      </group>
+        {/* solar array, lying on the front slope */}
+        <group position={[-0.42, slopeMid[1] + 0.04, slopeMid[2]]} rotation={[PITCH, 0, 0]}>
+          {[0, 1, 2].flatMap((c) =>
+            [0, 1].map((r) => (
+              <group key={`${c}${r}`} position={[(c - 1) * 0.62, 0.065, (r - 0.5) * 0.68]}>
+                <Box
+                  at={[0, 0, 0]}
+                  size={[0.59, 0.035, 0.65]}
+                  material={m.washed.solarLine.material}
+                />
+                {[0, 1, 2].flatMap((x) =>
+                  [0, 1, 2, 3].map((z) => (
+                    <mesh
+                      key={`${x}${z}`}
+                      position={[(x - 1) * 0.185, 0.021, (z - 1.5) * 0.155]}
+                      material={m.washed.solar.material}
+                    >
+                      <boxGeometry args={[0.178, 0.008, 0.148]} />
+                    </mesh>
+                  )),
+                )}
+              </group>
+            )),
+          )}
+        </group>
+
+        {/* garden */}
+        {[-2.15, -2.5, -2.05].map((x, i) => (
+          <mesh
+            key={i}
+            position={[x, 0.2 + i * 0.05, 1.5 - i * 0.62]}
+            material={m.green}
+            castShadow
+          >
+            <icosahedronGeometry args={[0.26 + i * 0.06, 4]} />
+          </mesh>
+        ))}
+        <group position={[-2.6, 0, -0.9]}>
+          <mesh position={[0, 0.55, 0]} material={m.plaster} castShadow>
+            <cylinderGeometry args={[0.05, 0.08, 1.1, 10]} />
+          </mesh>
+          <mesh position={[0, 1.6, 0]} material={m.green} castShadow scale={[1, 1.25, 1]}>
+            <icosahedronGeometry args={[0.66, 5]} />
+          </mesh>
+        </group>
+      </Joined>
       <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.floor} receiveShadow>
         <planeGeometry args={[30, 30]} />
       </mesh>
@@ -511,8 +574,8 @@ function House({ step, still }: Omit<HouseProps, "running">) {
   );
 }
 
-function Rig({ step, still }: Omit<HouseProps, "running">) {
-  const { camera, size } = useThree();
+function Rig({ step, still, phone }: PartProps) {
+  const { camera, size, invalidate } = useThree();
   const at = useRef(new THREE.Vector3(...VIEWS[0]!.at));
   const goal = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
@@ -531,24 +594,45 @@ function Rig({ step, still }: Omit<HouseProps, "running">) {
     const view = VIEWS[step] ?? VIEWS[0]!;
     look.set(...view.at);
     goal.set(...view.from).sub(look);
-    goal.multiplyScalar(size.width < size.height * 1.05 ? 1.22 : 1.16);
-    const sway = still ? 0 : Math.sin(t.current * 0.3) * 0.05 + state.pointer.x * 0.12;
+    // step back on narrow screens until the whole house fits across
+    goal.multiplyScalar(THREE.MathUtils.clamp((1.16 * 1.5 * size.height) / size.width, 1.16, 1.6));
+    const sway = still || phone ? 0 : Math.sin(t.current * 0.3) * 0.05 + state.pointer.x * 0.12;
     goal.applyAxisAngle(THREE.Object3D.DEFAULT_UP, sway).add(look);
     const k = still || first.current ? 1 : 1 - Math.exp(-2.4 * delta);
     first.current = false;
     camera.position.lerp(goal, k);
     at.current.lerp(look, k);
     camera.lookAt(at.current);
+    if (camera.position.distanceTo(goal) > 0.004) invalidate();
   });
   return null;
 }
 
-export default function HouseScene({ running, ...props }: HouseProps) {
+/** Draws the first frames, keeps the shadow still after that, and wakes the scene on return. */
+function Opening({ running, onDrawn }: Pick<HouseProps, "running" | "onDrawn">) {
+  const { gl, invalidate } = useThree();
+  const frames = useRef(0);
+  useEffect(() => {
+    if (running) invalidate();
+  }, [running, invalidate]);
+  useFrame(() => {
+    if (frames.current > 6) return;
+    frames.current += 1;
+    // nothing that casts a shadow ever moves
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    if (frames.current === 4) onDrawn();
+    invalidate();
+  });
+  return null;
+}
+
+export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, 1.5]}
-      frameloop={running ? "always" : "never"}
+      dpr={[1, props.phone ? 1.75 : 1.5]}
+      frameloop={running ? (props.phone ? "demand" : "always") : "never"}
       camera={{ position: VIEWS[0]!.from, fov: 32, near: 1, far: 40 }}
       gl={{ antialias: true, alpha: true }}
       resize={{ scroll: false }}
@@ -583,7 +667,7 @@ export default function HouseScene({ running, ...props }: HouseProps) {
         intensity={2.1}
         color="#fff6e6"
         castShadow
-        shadow-mapSize={[1536, 1536]}
+        shadow-mapSize={props.phone ? [1024, 1024] : [1536, 1536]}
         shadow-normalBias={0.02}
         shadow-bias={-0.0004}
         shadow-camera-left={-5}
@@ -592,6 +676,7 @@ export default function HouseScene({ running, ...props }: HouseProps) {
         shadow-camera-bottom={-5}
         shadow-camera-far={20}
       />
+      <Opening running={running} onDrawn={onDrawn} />
       <House {...props} />
       <Rig {...props} />
     </Canvas>

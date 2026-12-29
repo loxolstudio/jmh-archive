@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useNearScreen, useScrollFrame, useStageSupport } from "@/hooks/use-stage";
+import { PhoneGlass } from "@/scenes/PhoneGlass";
 import { WHATSAPP } from "@/lib/quote";
 import { cn } from "@/lib/utils";
 import { WhatsAppButton } from "./Marks";
@@ -10,8 +11,10 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 export function Hero() {
   const section = useRef<HTMLElement>(null);
+  const headline = useRef<HTMLHeadingElement>(null);
   const progress = useRef(0);
   const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
   const support = useStageSupport();
   const running = useNearScreen(section);
 
@@ -27,30 +30,40 @@ export function Hero() {
   useScrollFrame(read);
 
   return (
-    <section id="top" ref={section} className="relative h-[230svh]">
+    <section id="top" ref={section} className="relative h-[190svh] md:h-[230svh]">
       <div
         className="sticky top-0 h-svh overflow-hidden"
         style={{
           background:
-            "color-mix(in oklab, var(--background) calc(var(--p, 0) * 100%), var(--night))",
+            "radial-gradient(circle at 60% 28%, color-mix(in oklab, var(--water-deep) calc((1 - var(--p, 0)) * 38%), transparent), transparent 62%), color-mix(in oklab, var(--background) calc(var(--p, 0) * 100%), var(--night))",
         }}
       >
         {support?.webgl && (
           <div
             data-scene-ready={ready || undefined}
             className={cn(
-              "absolute inset-0 cursor-crosshair transition-opacity duration-1000",
+              "absolute inset-0 cursor-crosshair transition-opacity duration-500 md:duration-1000",
               ready ? "opacity-100" : "opacity-0",
             )}
           >
-            <Suspense fallback={null}>
-              <HeroScene
+            {support.phone ? (
+              <PhoneGlass
                 progress={progress}
+                headline={headline}
                 still={support.still}
                 running={running}
-                onReady={() => setReady(true)}
+                onReady={onReady}
               />
-            </Suspense>
+            ) : (
+              <Suspense fallback={null}>
+                <HeroScene
+                  progress={progress}
+                  still={support.still}
+                  running={running}
+                  onReady={onReady}
+                />
+              </Suspense>
+            )}
           </div>
         )}
         {support && !support.webgl && (
@@ -67,7 +80,10 @@ export function Hero() {
           style={{ opacity: "var(--out, 1)" }}
         >
           <div className="mx-auto grid w-full max-w-[84rem] gap-4 md:grid-cols-[minmax(0,1fr)_24rem] md:items-end md:gap-12">
-            <h1 className="max-w-[15ch] font-display text-[2rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.6rem]">
+            <h1
+              ref={headline}
+              className="max-w-[15ch] font-display text-[2.15rem] leading-[0.98] font-extrabold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.6rem]"
+            >
               When did you last get your windows done?
             </h1>
             <div className="md:pb-2">
@@ -97,7 +113,7 @@ export function Hero() {
             transform: "translateY(calc((1 - var(--in, 0)) * 60px))",
           }}
         >
-          <p className="max-w-[12ch] text-center font-display text-[2.9rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-balance text-foreground sm:text-7xl lg:text-[7.5rem]">
+          <p className="max-w-[12ch] text-center font-display text-[3rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-balance text-foreground sm:text-7xl lg:text-[7.5rem]">
             Oh look, it’s sunny out.
           </p>
         </div>

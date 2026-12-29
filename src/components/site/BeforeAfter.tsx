@@ -1,6 +1,8 @@
 import { useRef } from "react";
-import after from "@/assets/bay-after.jpg.asset.json";
-import before from "@/assets/bay-before.jpg.asset.json";
+import afterPhone from "@/assets/bay-after-phone.webp.asset.json";
+import after from "@/assets/bay-after.webp.asset.json";
+import beforePhone from "@/assets/bay-before-phone.webp.asset.json";
+import before from "@/assets/bay-before.webp.asset.json";
 
 export function BeforeAfter() {
   const frame = useRef<HTMLDivElement>(null);
@@ -19,24 +21,30 @@ export function BeforeAfter() {
         ref={frame}
         className="wipe relative mx-auto aspect-[4/5] max-w-[110rem] overflow-hidden select-none md:aspect-[2/1] 2xl:rounded-3xl"
       >
-        <img
-          src={after.url}
-          alt="A bay window after cleaning, with bright white frames and clear glass reflecting the sky"
-          width={1536}
-          height={1024}
-          loading="lazy"
-          draggable={false}
-          className="absolute inset-0 size-full object-cover"
-        />
-        <img
-          src={before.url}
-          alt="The same bay window before cleaning, with film on the glass and algae on the frames"
-          width={1536}
-          height={1024}
-          loading="lazy"
-          draggable={false}
-          className="wipe-dirty absolute inset-0 size-full object-cover"
-        />
+        <picture>
+          <source media="(max-width: 767px)" srcSet={afterPhone.url} />
+          <img
+            src={after.url}
+            alt="A bay window after cleaning, with bright white frames and clear glass reflecting the sky"
+            width={1536}
+            height={1024}
+            loading="lazy"
+            draggable={false}
+            className="absolute inset-0 size-full object-cover"
+          />
+        </picture>
+        <picture>
+          <source media="(max-width: 767px)" srcSet={beforePhone.url} />
+          <img
+            src={before.url}
+            alt="The same bay window before cleaning, with film on the glass and algae on the frames"
+            width={1536}
+            height={1024}
+            loading="lazy"
+            draggable={false}
+            className="wipe-dirty absolute inset-0 size-full object-cover"
+          />
+        </picture>
         <span className="pointer-events-none absolute bottom-4 left-4 rounded-full glass-night px-4 py-2 text-sm font-semibold text-on-night">
           Before
         </span>

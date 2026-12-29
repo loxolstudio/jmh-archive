@@ -16,7 +16,9 @@ export function useNearScreen(ref: RefObject<HTMLElement | null>, margin = "0px"
 
 /** What this browser can show. `null` until we are in one. */
 export function useStageSupport() {
-  const [support, setSupport] = useState<{ webgl: boolean; still: boolean } | null>(null);
+  const [support, setSupport] = useState<{ webgl: boolean; still: boolean; phone: boolean } | null>(
+    null,
+  );
   useEffect(() => {
     let webgl = false;
     try {
@@ -28,6 +30,7 @@ export function useStageSupport() {
     }
     setSupport({
       webgl,
+      phone: window.matchMedia("(max-width: 767px)").matches,
       still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, []);

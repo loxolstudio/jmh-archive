@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useNearScreen, useScrollFrame, useStageSupport } from "@/hooks/use-stage";
 import { cn } from "@/lib/utils";
 
-const HouseScene = lazy(() => import("@/scenes/HouseScene"));
+const loadHouse = () => import("@/scenes/HouseScene");
+const HouseScene = lazy(loadHouse);
 
 const STEPS = [
   {
@@ -38,6 +39,14 @@ export function HouseTour() {
   const [step, setStep] = useState(-1);
   const support = useStageSupport();
   const near = useNearScreen(section, "60% 0px");
+  const [drawn, setDrawn] = useState(false);
+  const onDrawn = useCallback(() => setDrawn(true), []);
+  // fetch the house while the visitor is still playing with the glass
+  useEffect(() => {
+    if (!support?.webgl) return;
+    const later = setTimeout(() => void loadHouse(), 1800);
+    return () => clearTimeout(later);
+  }, [support]);
   const [wanted, setWanted] = useState(false);
   if (near && !wanted) setWanted(true);
 
@@ -65,11 +74,22 @@ export function HouseTour() {
       </div>
 
       <div className="lg:grid">
-        <div className="sticky top-0 z-10 h-[52svh] bg-background lg:z-0 lg:col-start-1 lg:row-start-1 lg:h-svh">
+        <div className="sticky top-0 z-10 h-[50svh] bg-background lg:z-0 lg:col-start-1 lg:row-start-1 lg:h-svh">
           {support?.webgl && wanted && (
-            <div className="absolute inset-0 pt-14 lg:pt-0">
+            <div
+              className={cn(
+                "absolute inset-0 pt-16 transition-opacity duration-500 lg:pt-0",
+                drawn ? "opacity-100" : "opacity-0",
+              )}
+            >
               <Suspense fallback={null}>
-                <HouseScene step={step} still={support.still} running={near} />
+                <HouseScene
+                  step={step}
+                  still={support.still}
+                  phone={support.phone}
+                  running={near}
+                  onDrawn={onDrawn}
+                />
               </Suspense>
             </div>
           )}
@@ -83,21 +103,21 @@ export function HouseTour() {
               ref={(el) => {
                 steps.current[i] = el;
               }}
-              className="flex min-h-[56svh] items-start pt-12 lg:min-h-[72svh] lg:items-center lg:pt-0"
+              className="flex min-h-[50svh] items-start pt-6 lg:min-h-[72svh] lg:items-center lg:pt-0"
             >
               <div
                 className={cn(
-                  "w-full max-w-md rounded-3xl glass-day p-6 transition-opacity duration-500 md:p-8",
+                  "w-full max-w-md rounded-3xl glass-day p-5 transition-opacity duration-500 md:p-8",
                   step === i ? "opacity-100" : "opacity-45",
                 )}
               >
                 <h3 className="font-display text-[2rem] leading-none font-bold tracking-[-0.03em] md:text-[2.6rem]">
                   {s.name}
                 </h3>
-                <p className="mt-4 text-[1.05rem] leading-relaxed text-muted-foreground">
+                <p className="mt-3 text-[1.05rem] leading-relaxed text-muted-foreground">
                   {s.body}
                 </p>
-                <p className="mt-6 border-t border-border pt-4 font-mono text-xs font-medium text-water-deep">
+                <p className="mt-4 border-t border-border pt-3 font-mono md:mt-6 md:pt-4 text-xs font-medium text-water-deep">
                   {s.badge}
                 </p>
               </div>

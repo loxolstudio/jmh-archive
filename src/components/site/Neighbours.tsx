@@ -19,7 +19,7 @@ export function Neighbours() {
 
       <div className="mx-auto max-w-[88rem] px-5 pb-20 md:px-12 md:pb-32">
         <div className="grid gap-8 border-t border-foreground/15 pt-10 md:grid-cols-12 md:pt-14">
-          <h2 className="rise font-display text-[2.9rem] leading-[0.94] font-extrabold tracking-[-0.04em] md:col-span-7 md:text-[5rem]">
+          <h2 className="rise font-display text-[2.35rem] leading-[0.98] font-extrabold tracking-[-0.04em] md:col-span-7 md:text-[5rem]">
             Know someone who’d love a free clean?
           </h2>
           <div className="md:col-span-4 md:col-start-9 md:self-end">

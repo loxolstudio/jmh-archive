@@ -5,6 +5,7 @@ import { Hero } from "@/components/site/Hero";
 import { HouseTour } from "@/components/site/HouseTour";
 import { Neighbours } from "@/components/site/Neighbours";
 import { QuoteMap } from "@/components/site/QuoteMap";
+import { Readout } from "@/components/site/Readout";
 import { EMAIL, FACEBOOK } from "@/lib/quote";
 
 const title = "JMH Crystal Clean | Window, gutter & solar cleaning, Walsall";
@@ -66,6 +67,7 @@ function Index() {
         <QuoteMap />
       </main>
       <ActionBar />
+      <Readout />
     </>
   );
 }
