@@ -631,10 +631,10 @@ export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, props.phone ? 1.75 : 1.5]}
+      dpr={[1, props.phone ? 1 : 1.5]}
       frameloop={running ? (props.phone ? "demand" : "always") : "never"}
       camera={{ position: VIEWS[0]!.from, fov: 32, near: 1, far: 40 }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{ antialias: !props.phone, alpha: true }}
       resize={{ scroll: false }}
       style={{ touchAction: "pan-y" }}
     >
@@ -667,7 +667,7 @@ export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
         intensity={2.1}
         color="#fff6e6"
         castShadow
-        shadow-mapSize={props.phone ? [1024, 1024] : [1536, 1536]}
+        shadow-mapSize={props.phone ? [512, 512] : [1536, 1536]}
         shadow-normalBias={0.02}
         shadow-bias={-0.0004}
         shadow-camera-left={-5}

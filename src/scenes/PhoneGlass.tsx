@@ -11,8 +11,8 @@ const BRUSH = 0.13; // share of the screen's width
 const REFOG_EVERY = 0.5; // seconds
 const REFOG_ALPHA = 0.035;
 const INTRO_SECONDS = 2.6;
-const MAX_DPR = 1.75;
-const SLOW_FRAME = 24; // ms; slower than this on average and we draw fewer pixels
+const MAX_DPR = 1.25;
+const MIN_FRAME = 1000 / 30;
 
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 
@@ -284,7 +284,6 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
 
     let alive = true;
     let frame = 0;
-    let quality = 1;
     let drawn = false;
     let [width, height] = [canvas.clientWidth, canvas.clientHeight];
     const muck = sheet(96, (96 * height) / width);
@@ -296,7 +295,7 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     const measure = () => {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio, MAX_DPR) * quality;
+      const dpr = Math.min(window.devicePixelRatio, MAX_DPR);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -355,12 +354,14 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     let before = 0;
     let intro = 0;
     let refog = 0;
-    let slow = 0;
-    let counted = 0;
 
     const draw = (now: number) => {
       frame = 0;
       if (!alive || !live.current.running) return;
+      if (before && now - before < MIN_FRAME) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       const gap = before ? now - before : 16;
       const delta = Math.min(gap / 1000, 0.05);
       before = now;
@@ -387,19 +388,6 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       if (muckChanged) {
         glass.upload(2, muck.canvas);
         muckChanged = false;
-      }
-
-      // Older phone? Draw fewer pixels rather than fewer frames.
-      if (gap < 200) {
-        slow += gap;
-        counted += 1;
-        if (counted === 45) {
-          if (slow / counted > SLOW_FRAME && quality > 0.55) {
-            quality -= 0.2;
-            measure();
-          }
-          slow = counted = 0;
-        }
       }
 
       gl.uniform2f(glass.res, canvas.width, canvas.height);
