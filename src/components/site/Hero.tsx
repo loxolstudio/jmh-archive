@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useNearScreen, useScrollFrame, useStageSupport } from "@/hooks/use-stage";
-import { PhoneGlass } from "@/scenes/PhoneGlass";
 import { WHATSAPP } from "@/lib/quote";
 import { cn } from "@/lib/utils";
 import { WhatsAppButton } from "./Marks";
@@ -46,30 +45,20 @@ export function Hero() {
               ready ? "opacity-100" : "opacity-0",
             )}
           >
-            {support.phone ? (
-              <PhoneGlass
+            <Suspense fallback={null}>
+              <HeroScene
                 progress={progress}
-                headline={headline}
                 still={support.still}
                 running={running}
                 onReady={onReady}
               />
-            ) : (
-              <Suspense fallback={null}>
-                <HeroScene
-                  progress={progress}
-                  still={support.still}
-                  running={running}
-                  onReady={onReady}
-                />
-              </Suspense>
-            )}
+            </Suspense>
           </div>
         )}
         {support && !support.webgl && (
           <p
             aria-hidden
-            className="absolute inset-x-4 top-[18svh] font-display text-[17vw] leading-[0.86] font-extrabold text-on-night opacity-(--out)"
+            className="absolute inset-x-4 top-[18svh] font-display text-[17vw] leading-[0.86] font-extrabold text-on-night opacity-(--out) md:top-[14svh] md:text-[12vw]"
           >
             CRYSTAL <span className="block text-right">CLEAN</span>
           </p>
@@ -114,7 +103,9 @@ export function Hero() {
           }}
         >
           <p className="max-w-[12ch] text-center font-display text-[3rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-balance text-foreground sm:text-7xl lg:text-[7.5rem]">
-            Oh look, it’s sunny out.
+            {support?.phone
+              ? "Crystal-clear windows, without the fuss."
+              : "Oh look, it’s sunny out."}
           </p>
         </div>
       </div>

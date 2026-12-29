@@ -20,17 +20,20 @@ export function useStageSupport() {
     null,
   );
   useEffect(() => {
+    const phone = window.matchMedia("(max-width: 767px)").matches;
     let webgl = false;
-    try {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      webgl = Boolean(gl);
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch {
-      webgl = false;
+    if (!phone) {
+      try {
+        const gl = document.createElement("canvas").getContext("webgl2");
+        webgl = Boolean(gl);
+        gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      } catch {
+        webgl = false;
+      }
     }
     setSupport({
       webgl,
-      phone: window.matchMedia("(max-width: 767px)").matches,
+      phone,
       still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, []);

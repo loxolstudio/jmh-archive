@@ -74,7 +74,12 @@ export function HouseTour() {
       </div>
 
       <div className="lg:grid">
-        <div className="sticky top-0 z-10 h-[50svh] bg-background lg:z-0 lg:col-start-1 lg:row-start-1 lg:h-svh">
+        <div
+          className={cn(
+            "sticky top-0 z-10 h-[50svh] bg-background lg:z-0 lg:col-start-1 lg:row-start-1 lg:h-svh",
+            support && !support.webgl && "hidden lg:block",
+          )}
+        >
           {support?.webgl && wanted && (
             <div
               className={cn(
@@ -103,12 +108,15 @@ export function HouseTour() {
               ref={(el) => {
                 steps.current[i] = el;
               }}
-              className="flex min-h-[50svh] items-start pt-6 lg:min-h-[72svh] lg:items-center lg:pt-0"
+              className={cn(
+                "flex min-h-[50svh] items-start pt-6 lg:min-h-[72svh] lg:items-center lg:pt-0",
+                support && !support.webgl && "min-h-0 pb-8",
+              )}
             >
               <div
                 className={cn(
                   "w-full max-w-md rounded-3xl glass-day p-5 transition-opacity duration-500 md:p-8",
-                  step === i ? "opacity-100" : "opacity-45",
+                  !support?.webgl || step === i ? "opacity-100" : "opacity-45",
                 )}
               >
                 <h3 className="font-display text-[2rem] leading-none font-bold tracking-[-0.03em] md:text-[2.6rem]">
