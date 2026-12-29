@@ -11,7 +11,7 @@ const BRUSH = 0.13; // share of the screen's width
 const REFOG_EVERY = 0.5; // seconds
 const REFOG_ALPHA = 0.035;
 const INTRO_SECONDS = 2.6;
-const MAX_DPR = 1.25;
+const MAX_DPR = 0.8;
 const MIN_FRAME = 1000 / 30;
 
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
