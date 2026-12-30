@@ -11,8 +11,7 @@ const LINKS = [
   ["Get a price", "#quote"],
 ] as const;
 
-export function SiteHeader() {
-  const [dark, setDark] = useState(true);
+function useScrollVisibility() {
   const [visible, setVisible] = useState(true);
   const lastDirectionY = useRef(0);
   const read = useCallback(() => {
@@ -20,14 +19,23 @@ export function SiteHeader() {
     if (scrollY < 24) {
       setVisible(true);
       lastDirectionY.current = scrollY;
-    } else {
-      const delta = scrollY - lastDirectionY.current;
-      if (Math.abs(delta) >= 6) {
-        setVisible(delta < 0);
-        lastDirectionY.current = scrollY;
-      }
+      return;
     }
 
+    const delta = scrollY - lastDirectionY.current;
+    if (Math.abs(delta) >= 6) {
+      setVisible(delta < 0);
+      lastDirectionY.current = scrollY;
+    }
+  }, []);
+  useScrollFrame(read);
+  return visible;
+}
+
+export function SiteHeader() {
+  const [dark, setDark] = useState(true);
+  const visible = useScrollVisibility();
+  const read = useCallback(() => {
     const hero = document.getElementById("top");
     const box = hero?.getBoundingClientRect();
     // the hero is night for its first two thirds, then daylight
@@ -77,10 +85,16 @@ export function SiteHeader() {
 }
 
 export function ActionBar() {
+  const visible = useScrollVisibility();
   return (
     <nav
       aria-label="Get in touch"
-      className="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-1.5 rounded-full border border-foreground/10 bg-background p-1.5 text-foreground shadow-lg md:hidden"
+      aria-hidden={!visible}
+      inert={!visible}
+      className={cn(
+        "fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-1.5 rounded-full border border-foreground/10 bg-background p-1.5 text-foreground shadow-lg transition-transform duration-300 ease-out motion-reduce:transition-none md:hidden",
+        visible ? "translate-y-0" : "translate-y-full",
+      )}
     >
       <a
         href={PHONE_HREF}
