@@ -14,24 +14,30 @@ export function useNearScreen(ref: RefObject<HTMLElement | null>, margin = "0px"
   return near;
 }
 
+let webgl: boolean | undefined;
+
+/** Opening a graphics context is slow on a phone, so the answer is kept. */
+function hasWebgl() {
+  if (webgl !== undefined) return webgl;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    webgl = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    webgl = false;
+  }
+  return webgl;
+}
+
 /** What this browser can show. `null` until we are in one. */
 export function useStageSupport() {
   const [support, setSupport] = useState<{ webgl: boolean; still: boolean; phone: boolean } | null>(
     null,
   );
   useEffect(() => {
-    const phone = window.matchMedia("(max-width: 767px)").matches;
-    let webgl = false;
-    try {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      webgl = Boolean(gl);
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch {
-      webgl = false;
-    }
     setSupport({
-      webgl,
-      phone,
+      webgl: hasWebgl(),
+      phone: window.matchMedia("(max-width: 767px)").matches,
       still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, []);

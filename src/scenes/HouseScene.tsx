@@ -20,12 +20,10 @@ export interface HouseProps {
   step: number;
   still: boolean;
   running: boolean;
-  /** phones redraw only while something is moving */
-  phone: boolean;
   onDrawn: () => void;
 }
 
-type PartProps = Pick<HouseProps, "step" | "still" | "phone">;
+type PartProps = Pick<HouseProps, "step" | "still">;
 
 const W = 3.3; // house width
 const D = 2.5; // depth
@@ -311,15 +309,12 @@ function House({ step, still }: PartProps) {
     m.washed.gutter.material.side = THREE.DoubleSide;
   }, [m]);
 
-  const { invalidate } = useThree();
   useFrame((_, raw) => {
     const delta = Math.min(raw, 0.05);
-    let moving = false;
     for (let i = 0; i < 5; i++) {
       const goal = step >= i ? 1 : 0;
       const now = wash.current[i] ?? 0;
       wash.current[i] = still ? goal : THREE.MathUtils.damp(now, goal, 1.7, delta);
-      if (Math.abs(goal - now) > 0.004) moving = true;
     }
     for (const part of Object.values(m.washed)) {
       const k = wash.current[part.step] ?? 0;
@@ -332,9 +327,7 @@ function House({ step, still }: PartProps) {
         3,
         delta,
       );
-      if (Math.abs(part.material.emissiveIntensity - lit) > 0.004) moving = true;
     }
-    if (moving) invalidate();
   });
 
   const slopeMid: [number, number, number] = [
@@ -574,8 +567,8 @@ function House({ step, still }: PartProps) {
   );
 }
 
-function Rig({ step, still, phone }: PartProps) {
-  const { camera, size, invalidate } = useThree();
+function Rig({ step, still }: PartProps) {
+  const { camera, size } = useThree();
   const at = useRef(new THREE.Vector3(...VIEWS[0]!.at));
   const goal = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
@@ -596,25 +589,21 @@ function Rig({ step, still, phone }: PartProps) {
     goal.set(...view.from).sub(look);
     // step back on narrow screens until the whole house fits across
     goal.multiplyScalar(THREE.MathUtils.clamp((1.16 * 1.5 * size.height) / size.width, 1.16, 1.6));
-    const sway = still || phone ? 0 : Math.sin(t.current * 0.3) * 0.05 + state.pointer.x * 0.12;
+    const sway = still ? 0 : Math.sin(t.current * 0.3) * 0.05 + state.pointer.x * 0.12;
     goal.applyAxisAngle(THREE.Object3D.DEFAULT_UP, sway).add(look);
     const k = still || first.current ? 1 : 1 - Math.exp(-2.4 * delta);
     first.current = false;
     camera.position.lerp(goal, k);
     at.current.lerp(look, k);
     camera.lookAt(at.current);
-    if (camera.position.distanceTo(goal) > 0.004) invalidate();
   });
   return null;
 }
 
-/** Draws the first frames, keeps the shadow still after that, and wakes the scene on return. */
-function Opening({ running, onDrawn }: Pick<HouseProps, "running" | "onDrawn">) {
-  const { gl, invalidate } = useThree();
+/** Draws the first frames, then keeps the shadow still. */
+function Opening({ onDrawn }: Pick<HouseProps, "onDrawn">) {
+  const { gl } = useThree();
   const frames = useRef(0);
-  useEffect(() => {
-    if (running) invalidate();
-  }, [running, invalidate]);
   useFrame(() => {
     if (frames.current > 6) return;
     frames.current += 1;
@@ -622,7 +611,6 @@ function Opening({ running, onDrawn }: Pick<HouseProps, "running" | "onDrawn">) 
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     if (frames.current === 4) onDrawn();
-    invalidate();
   });
   return null;
 }
@@ -631,10 +619,10 @@ export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, props.phone ? 1 : 1.5]}
-      frameloop={running ? (props.phone ? "demand" : "always") : "never"}
+      dpr={[1, 1.5]}
+      frameloop={running ? "always" : "never"}
       camera={{ position: VIEWS[0]!.from, fov: 32, near: 1, far: 40 }}
-      gl={{ antialias: !props.phone, alpha: true }}
+      gl={{ antialias: true, alpha: true }}
       resize={{ scroll: false }}
       style={{ touchAction: "pan-y" }}
     >
@@ -667,7 +655,7 @@ export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
         intensity={2.1}
         color="#fff6e6"
         castShadow
-        shadow-mapSize={props.phone ? [512, 512] : [1536, 1536]}
+        shadow-mapSize={[1536, 1536]}
         shadow-normalBias={0.02}
         shadow-bias={-0.0004}
         shadow-camera-left={-5}
@@ -676,7 +664,7 @@ export default function HouseScene({ running, onDrawn, ...props }: HouseProps) {
         shadow-camera-bottom={-5}
         shadow-camera-far={20}
       />
-      <Opening running={running} onDrawn={onDrawn} />
+      <Opening onDrawn={onDrawn} />
       <House {...props} />
       <Rig {...props} />
     </Canvas>

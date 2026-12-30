@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useNearScreen, useScrollFrame, useStageSupport } from "@/hooks/use-stage";
 import { cn } from "@/lib/utils";
+import { HouseFilm } from "./HouseFilm";
 
 const loadHouse = () => import("@/scenes/HouseScene");
 const HouseScene = lazy(loadHouse);
@@ -43,7 +44,7 @@ export function HouseTour() {
   const onDrawn = useCallback(() => setDrawn(true), []);
   // fetch the house while the visitor is still playing with the glass
   useEffect(() => {
-    if (!support?.webgl) return;
+    if (!support?.webgl || support.phone) return;
     const later = setTimeout(() => void loadHouse(), 1800);
     return () => clearTimeout(later);
   }, [support]);
@@ -76,7 +77,12 @@ export function HouseTour() {
 
       <div className="lg:grid">
         <div className="sticky top-0 z-10 h-[50svh] bg-background lg:z-0 lg:col-start-1 lg:row-start-1 lg:h-svh">
-          {support?.webgl && wanted && (
+          {support?.phone && wanted && (
+            <div className="absolute inset-0 top-16 overflow-hidden">
+              <HouseFilm step={step} still={support.still} />
+            </div>
+          )}
+          {support?.webgl && !support.phone && wanted && (
             <div
               className={cn(
                 "absolute inset-0 pt-16 transition-opacity duration-500 lg:pt-0",
@@ -84,13 +90,7 @@ export function HouseTour() {
               )}
             >
               <Suspense fallback={null}>
-                <HouseScene
-                  step={step}
-                  still={support.still}
-                  phone={support.phone}
-                  running={near}
-                  onDrawn={onDrawn}
-                />
+                <HouseScene step={step} still={support.still} running={near} onDrawn={onDrawn} />
               </Suspense>
             </div>
           )}

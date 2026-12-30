@@ -8,11 +8,12 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 /* Feel. */
 const BRUSH = 0.13; // share of the screen's width
-const REFOG_EVERY = 0.5; // seconds
-const REFOG_ALPHA = 0.035;
+const REFOG_EVERY = 0.25; // seconds
+const REFOG_ALPHA = 0.018;
 const INTRO_SECONDS = 2.6;
-const MAX_DPR = 0.65;
-const MIN_FRAME = 1000 / 30;
+/* Sharpness, best first. It starts on the second and moves on what the phone manages. */
+const SHARPNESS = [1.5, 1, 0.75, 0.55];
+const MIN_FRAME = 10; // 120 Hz screens draw every other refresh
 
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 
@@ -130,11 +131,13 @@ function seeded(seed: number) {
   };
 }
 
+/* These canvases only ever feed textures, so they stay in memory: reading one back
+   from the graphics chip makes the whole page wait. */
 function sheet(width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width));
   canvas.height = Math.max(1, Math.round(height));
-  const g = canvas.getContext("2d")!;
+  const g = canvas.getContext("2d", { willReadFrequently: true })!;
   g.fillStyle = "#000";
   g.fillRect(0, 0, canvas.width, canvas.height);
   return { canvas, g };
@@ -163,6 +166,8 @@ function drawWords(w: number, h: number, bottom: number) {
 
   // Out of focus: shrink, then blur by averaging shifted copies. Works in every browser.
   const soft = sheet(200, (h * 200) / w);
+  const small = sheet(soft.canvas.width, soft.canvas.height);
+  small.g.drawImage(canvas, 0, 0, small.canvas.width, small.canvas.height);
   const n = 7;
   let layer = 0;
   for (let x = -n; x <= n; x += 2)
@@ -170,7 +175,7 @@ function drawWords(w: number, h: number, bottom: number) {
       if (x * x + y * y > n * n) continue;
       layer += 1;
       soft.g.globalAlpha = 1 / layer;
-      soft.g.drawImage(canvas, x * 0.75, y * 0.75, soft.canvas.width, soft.canvas.height);
+      soft.g.drawImage(small.canvas, x * 0.75, y * 0.75);
     }
   return { sharp: canvas, soft: soft.canvas };
 }
@@ -204,7 +209,33 @@ function drawGrime() {
   return canvas;
 }
 
-function build(gl: WebGLRenderingContext) {
+/** The muck on the glass: one byte a spot, 255 is filthy. */
+function createMuck(width: number, height: number) {
+  const bytes = new Uint8Array(width * height).fill(255);
+  return {
+    width,
+    height,
+    bytes,
+    wipe(cx: number, cy: number, r: number) {
+      const [x0, x1] = [Math.max(0, Math.floor(cx - r)), Math.min(width - 1, Math.ceil(cx + r))];
+      const [y0, y1] = [Math.max(0, Math.floor(cy - r)), Math.min(height - 1, Math.ceil(cy + r))];
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const away = Math.hypot(x - cx, y - cy) / r;
+          const lift = 0.9 * Math.min(1, Math.max(0, (1 - away) / 0.4));
+          const i = y * width + x;
+          bytes[i] = bytes[i]! * (1 - lift);
+        }
+    },
+    refog(share: number) {
+      for (let i = 0; i < bytes.length; i++)
+        bytes[i] = Math.min(255, bytes[i]! + Math.ceil((255 - bytes[i]!) * share));
+    },
+  };
+}
+
+/** Starts the shader compiling. The phone does it in the background where it can. */
+function compile(gl: WebGLRenderingContext) {
   const program = gl.createProgram()!;
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
@@ -216,6 +247,21 @@ function build(gl: WebGLRenderingContext) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
+  return program;
+}
+
+function compiled(gl: WebGLRenderingContext, program: WebGLProgram) {
+  const ext = gl.getExtension("KHR_parallel_shader_compile");
+  return new Promise<void>((done) => {
+    const check = () =>
+      !ext || gl.isContextLost() || gl.getProgramParameter(program, ext.COMPLETION_STATUS_KHR)
+        ? done()
+        : setTimeout(check, 16);
+    check();
+  });
+}
+
+function build(gl: WebGLRenderingContext, program: WebGLProgram) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     console.error("Glass shader:", gl.getProgramInfoLog(program));
     return null;
@@ -241,8 +287,14 @@ function build(gl: WebGLRenderingContext) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, source);
   };
+  const uploadMuck = ({ width, height, bytes }: ReturnType<typeof createMuck>) => {
+    gl.activeTexture(gl.TEXTURE2);
+    const { LUMINANCE, UNSIGNED_BYTE } = gl;
+    gl.texImage2D(gl.TEXTURE_2D, 0, LUMINANCE, width, height, 0, LUMINANCE, UNSIGNED_BYTE, bytes);
+  };
   return {
     upload,
+    uploadMuck,
     res: gl.getUniformLocation(program, "res"),
     t: gl.getUniformLocation(program, "t"),
     p: gl.getUniformLocation(program, "p"),
@@ -279,28 +331,28 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       powerPreference: "high-performance",
     });
     if (!canvas || !gl) return;
-    const glass = build(gl);
-    if (!glass) return;
+    const program = compile(gl);
+    let glass: ReturnType<typeof build> = null;
 
     let alive = true;
     let frame = 0;
     let drawn = false;
     let [width, height] = [canvas.clientWidth, canvas.clientHeight];
-    const muck = sheet(96, (96 * height) / width);
-    muck.g.fillStyle = "#fff";
-    muck.g.fillRect(0, 0, muck.canvas.width, muck.canvas.height);
+    const muck = createMuck(96, Math.max(1, Math.round((96 * height) / width)));
     let muckChanged = true;
     let introRow = [0.24, 0.42];
 
+    let sharpness = 1;
     const measure = () => {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio, MAX_DPR);
+      const dpr = Math.min(window.devicePixelRatio, SHARPNESS[sharpness]!);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     const layWords = () => {
+      if (!glass) return;
       const top = canvas.getBoundingClientRect().top;
       const bottom = (headline.current?.getBoundingClientRect().top ?? height * 0.55) - top - 22;
       const words = drawWords(width, height, bottom);
@@ -310,18 +362,12 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     };
 
     const wipe = (x: number, y: number, fromX = x, fromY = y) => {
-      const W = muck.canvas.width;
+      const W = muck.width;
       const r = BRUSH * W;
-      const [dx, dy] = [(x - fromX) * W, (y - fromY) * muck.canvas.height];
+      const [dx, dy] = [(x - fromX) * W, (y - fromY) * muck.height];
       const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.35)));
       for (let i = 0; i <= steps; i++) {
-        const cx = fromX * W + (dx * i) / steps;
-        const cy = fromY * muck.canvas.height + (dy * i) / steps;
-        const spot = muck.g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r);
-        spot.addColorStop(0, "rgba(0,0,0,0.9)");
-        spot.addColorStop(1, "rgba(0,0,0,0)");
-        muck.g.fillStyle = spot;
-        muck.g.fillRect(cx - r, cy - r, r * 2, r * 2);
+        muck.wipe(fromX * W + (dx * i) / steps, fromY * muck.height + (dy * i) / steps, r);
       }
       muckChanged = true;
     };
@@ -355,15 +401,40 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     let intro = 0;
     let refog = 0;
 
+    // Watch the frame rate and settle on the sharpest picture this phone keeps up with.
+    let gaps: number[] = [];
+    let settled = false;
+    let steady = 0;
+    const pace = (gap: number) => {
+      if (settled || gap > 250) return;
+      gaps.push(gap);
+      if (gaps.length < 40) return;
+      const middle = gaps.sort((a, b) => a - b)[20]!;
+      gaps = [];
+      const trying = sharpness === 0;
+      if (middle > 19 || (trying && middle > steady * 1.2)) {
+        settled = trying || sharpness === SHARPNESS.length - 1;
+        if (sharpness < SHARPNESS.length - 1) sharpness += 1;
+      } else if (sharpness === 1 && steady) {
+        sharpness = 0;
+      } else {
+        settled = sharpness !== 1;
+        steady = middle;
+        return;
+      }
+      measure();
+    };
+
     const draw = (now: number) => {
       frame = 0;
-      if (!alive || !live.current.running) return;
+      if (!alive || !glass || !live.current.running) return;
       if (before && now - before < MIN_FRAME) {
         frame = requestAnimationFrame(draw);
         return;
       }
       const gap = before ? now - before : 16;
       const delta = Math.min(gap / 1000, 0.05);
+      if (before) pace(gap);
       before = now;
       if (!still) clock += delta;
 
@@ -381,12 +452,11 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       refog += delta;
       if (!still && refog > REFOG_EVERY && (touched || intro >= 1)) {
         refog = 0;
-        muck.g.fillStyle = `rgba(255,255,255,${REFOG_ALPHA})`;
-        muck.g.fillRect(0, 0, muck.canvas.width, muck.canvas.height);
+        muck.refog(REFOG_ALPHA);
         muckChanged = true;
       }
       if (muckChanged) {
-        glass.upload(2, muck.canvas);
+        glass.uploadMuck(muck);
         muckChanged = false;
       }
 
@@ -406,25 +476,20 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       before = 0;
       frame = requestAnimationFrame(draw);
     };
-    let scrollStop = 0;
-    const pauseForScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      before = 0;
-      window.clearTimeout(scrollStop);
-      scrollStop = window.setTimeout(start, 140);
-    };
 
     measure();
-    glass.upload(3, drawGrime());
     const patience = new Promise((r) => setTimeout(r, 1500));
     const begin = () => {
-      if (!alive) return;
+      if (!alive || gl.isContextLost()) return;
+      glass = build(gl, program);
+      if (!glass) return;
+      glass.upload(3, drawGrime());
       layWords();
       wake.current = start;
       start();
     };
-    void Promise.race([document.fonts.load('800 100px "Syne"'), patience]).then(begin, begin);
+    const font = document.fonts.load('800 100px "Syne"').catch(() => {});
+    void Promise.all([Promise.race([font, patience]), compiled(gl, program)]).then(begin);
 
     const resize = new ResizeObserver(() => {
       if (canvas.clientWidth === width && canvas.clientHeight === height) return;
@@ -432,7 +497,6 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
       layWords();
     });
     resize.observe(canvas);
-    window.addEventListener("scroll", pauseForScroll, { passive: true });
     const lost = (e: Event) => {
       e.preventDefault();
       alive = false;
@@ -444,10 +508,8 @@ export function PhoneGlass({ progress, headline, still, running, onReady }: Phon
     return () => {
       alive = false;
       wake.current = () => {};
-      window.clearTimeout(scrollStop);
       cancelAnimationFrame(frame);
       resize.disconnect();
-      window.removeEventListener("scroll", pauseForScroll);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", lift);

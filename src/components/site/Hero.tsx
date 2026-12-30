@@ -86,7 +86,7 @@ export function Hero() {
 
         <div
           className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-linear-to-t from-night via-night/55 via-22% to-transparent to-48% px-5 pb-28 text-on-night md:px-12 md:pb-12"
-          style={{ opacity: "var(--out, 1)" }}
+          style={{ opacity: "var(--out, 1)", willChange: "opacity" }}
         >
           <div className="mx-auto grid w-full max-w-[84rem] gap-4 md:grid-cols-[minmax(0,1fr)_24rem] md:items-end md:gap-12">
             <h1
@@ -119,6 +119,7 @@ export function Hero() {
           className="pointer-events-none absolute inset-0 grid place-items-center px-5"
           style={{
             opacity: "var(--in, 0)",
+            willChange: "opacity, transform",
             transform: "translateY(calc((1 - var(--in, 0)) * 60px))",
           }}
         >
