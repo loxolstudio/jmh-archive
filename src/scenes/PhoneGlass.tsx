@@ -47,7 +47,8 @@ vec3 world(vec2 u, float blur) {
   vec3 c = k < 0.5 ? mix(night, sky, k * 2.0) : mix(sky, day, k * 2.0 - 1.0);
 
   float up = smoothstep(0.3, 0.72, p);
-  float sun = length(q - vec2(0.5, mix(-0.5, A * 0.5, up)));
+  // sideways, the sun shrinks to fit the height
+  float sun = length(q - vec2(0.5, mix(-0.5, A * 0.5, up))) / min(1.0, A * 1.15);
   c = mix(c, vec3(1.0, 0.9, 0.55), 0.5 * up * exp(-max(sun - 0.4, 0.0) * 7.0));
   float edge = 0.004 + blur * 0.08;
   c = mix(c, vec3(0.992, 0.82, 0.16), smoothstep(0.405 + edge, 0.405 - edge, sun) * step(0.001, up));

@@ -214,8 +214,8 @@
     0 24px 50px -34px color-mix(in oklab, var(--night-raised) 55%, transparent);
 }
 
-/* Blurring what is behind a floating bar is slow over moving 3D, so phones get solid ones. */
-@media (max-width: 767px) {
+/* Blurring what is behind a floating bar is slow over moving 3D, so touch screens get solid ones. */
+@media (max-width: 767px), (pointer: coarse) {
   .glass-night,
   .glass-day {
     backdrop-filter: none;

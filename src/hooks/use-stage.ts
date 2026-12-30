@@ -14,6 +14,9 @@ export function useNearScreen(ref: RefObject<HTMLElement | null>, margin = "0px"
   return near;
 }
 
+/** Phones, either way up, and tablets held upright. Kept the same in styles.css. */
+const HANDHELD = "(max-width: 767px), (pointer: coarse) and (max-width: 1023px)";
+
 let webgl: boolean | undefined;
 
 /** Opening a graphics context is slow on a phone, so the answer is kept. */
@@ -37,7 +40,7 @@ export function useStageSupport() {
   useEffect(() => {
     setSupport({
       webgl: hasWebgl(),
-      phone: window.matchMedia("(max-width: 767px)").matches,
+      phone: window.matchMedia(HANDHELD).matches,
       still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, []);

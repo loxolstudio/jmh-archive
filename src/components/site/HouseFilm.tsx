@@ -80,7 +80,7 @@ export function HouseFilm({ step, still }: { step: number; still: boolean }) {
           height={720}
           decoding="async"
           className={cn(
-            "absolute inset-0 size-full object-cover transition-opacity duration-300",
+            "absolute inset-0 size-full object-cover landscape:object-contain md:object-contain transition-opacity duration-300",
             i === step + 1 ? "opacity-100" : "opacity-0",
           )}
         />
@@ -95,7 +95,7 @@ export function HouseFilm({ step, still }: { step: number; still: boolean }) {
           disablePictureInPicture
           onSeeked={() => setFilming(true)}
           className={cn(
-            "absolute inset-0 size-full object-cover",
+            "absolute inset-0 size-full object-cover landscape:object-contain md:object-contain",
             filming ? "opacity-100" : "opacity-0",
           )}
         />
