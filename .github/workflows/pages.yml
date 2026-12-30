@@ -30,7 +30,7 @@ jobs:
       - run: bun run build
         env:
           VITE_BASE_PATH: /jmh/
-          VITE_ASSET_ORIGIN: https://jmh.lovable.app
+      - run: bun run copy:assets
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .output/public

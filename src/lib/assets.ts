@@ -1,5 +1,6 @@
 const assetOrigin = import.meta.env["VITE_ASSET_ORIGIN"];
 
 export function resolveAssetUrl(url: string) {
-  return assetOrigin ? new URL(url, assetOrigin).href : url;
+  if (assetOrigin) return new URL(url, assetOrigin).href;
+  return `${import.meta.env.BASE_URL}${url.replace(/^\/+/, "")}`;
 }
