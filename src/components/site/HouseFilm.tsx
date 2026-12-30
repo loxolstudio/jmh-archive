@@ -6,6 +6,7 @@ import still2 from "@/assets/house-2.webp.asset.json";
 import still3 from "@/assets/house-3.webp.asset.json";
 import still4 from "@/assets/house-4.webp.asset.json";
 import still5 from "@/assets/house-5.webp.asset.json";
+import { resolveAssetUrl } from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
 const STILLS = [still0, still1, still2, still3, still4, still5];
@@ -74,7 +75,7 @@ export function HouseFilm({ step, still }: { step: number; still: boolean }) {
       {STILLS.map((s, i) => (
         <img
           key={s.url}
-          src={s.url}
+          src={resolveAssetUrl(s.url)}
           alt=""
           width={840}
           height={720}
@@ -88,7 +89,7 @@ export function HouseFilm({ step, still }: { step: number; still: boolean }) {
       {!still && (
         <video
           ref={video}
-          src={film.url}
+          src={resolveAssetUrl(film.url)}
           muted
           playsInline
           preload="auto"

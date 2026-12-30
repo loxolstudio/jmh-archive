@@ -3,6 +3,7 @@ import afterPhone from "@/assets/bay-after-phone.webp.asset.json";
 import after from "@/assets/bay-after.webp.asset.json";
 import beforePhone from "@/assets/bay-before-phone.webp.asset.json";
 import before from "@/assets/bay-before.webp.asset.json";
+import { resolveAssetUrl } from "@/lib/assets";
 
 export function BeforeAfter() {
   const frame = useRef<HTMLDivElement>(null);
@@ -22,9 +23,9 @@ export function BeforeAfter() {
         className="wipe relative mx-auto aspect-[4/5] max-w-[110rem] overflow-hidden select-none md:aspect-[2/1] 2xl:rounded-3xl"
       >
         <picture>
-          <source media="(max-width: 767px)" srcSet={afterPhone.url} />
+          <source media="(max-width: 767px)" srcSet={resolveAssetUrl(afterPhone.url)} />
           <img
-            src={after.url}
+            src={resolveAssetUrl(after.url)}
             alt="A bay window after cleaning, with bright white frames and clear glass reflecting the sky"
             width={1536}
             height={1024}
@@ -34,9 +35,9 @@ export function BeforeAfter() {
           />
         </picture>
         <picture>
-          <source media="(max-width: 767px)" srcSet={beforePhone.url} />
+          <source media="(max-width: 767px)" srcSet={resolveAssetUrl(beforePhone.url)} />
           <img
-            src={before.url}
+            src={resolveAssetUrl(before.url)}
             alt="The same bay window before cleaning, with film on the glass and algae on the frames"
             width={1536}
             height={1024}
