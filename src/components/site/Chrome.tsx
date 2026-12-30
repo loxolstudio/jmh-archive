@@ -80,16 +80,18 @@ export function ActionBar() {
   return (
     <nav
       aria-label="Get in touch"
-      className="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-full glass-day p-2 text-foreground md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom))] z-40 grid grid-cols-[auto_minmax(0,1fr)] gap-1.5 rounded-full border border-foreground/10 bg-background p-1.5 text-foreground shadow-lg md:hidden"
     >
       <a
         href={PHONE_HREF}
-        className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-[0.95rem] font-semibold"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold"
       >
         <Phone aria-hidden className="size-[1.1rem]" />
         Call
       </a>
-      <WhatsAppButton href={WHATSAPP}>Get a free quote</WhatsAppButton>
+      <WhatsAppButton href={WHATSAPP} className="min-h-10 px-4 text-sm">
+        Get a free quote
+      </WhatsAppButton>
     </nav>
   );
 }
