@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Phone } from "lucide-react";
 import { useScrollFrame } from "@/hooks/use-stage";
 import { PHONE_DISPLAY, PHONE_HREF, WHATSAPP } from "@/lib/quote";
@@ -13,7 +13,21 @@ const LINKS = [
 
 export function SiteHeader() {
   const [dark, setDark] = useState(true);
+  const [visible, setVisible] = useState(true);
+  const lastDirectionY = useRef(0);
   const read = useCallback(() => {
+    const scrollY = window.scrollY;
+    if (scrollY < 24) {
+      setVisible(true);
+      lastDirectionY.current = scrollY;
+    } else {
+      const delta = scrollY - lastDirectionY.current;
+      if (Math.abs(delta) >= 6) {
+        setVisible(delta < 0);
+        lastDirectionY.current = scrollY;
+      }
+    }
+
     const hero = document.getElementById("top");
     const box = hero?.getBoundingClientRect();
     // the hero is night for its first two thirds, then daylight
@@ -22,7 +36,14 @@ export function SiteHeader() {
   useScrollFrame(read);
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 md:px-6 md:pt-5">
+    <header
+      aria-hidden={!visible}
+      inert={!visible}
+      className={cn(
+        "pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 transition-transform duration-300 ease-out motion-reduce:transition-none md:px-6 md:pt-5",
+        visible ? "translate-y-0" : "-translate-y-full",
+      )}
+    >
       <div
         className={cn(
           "pointer-events-auto mx-auto flex h-14 max-w-[88rem] items-center justify-between rounded-full pr-2 pl-5 transition-colors duration-500",
@@ -50,7 +71,6 @@ export function SiteHeader() {
             Free quote
           </WhatsAppButton>
         </div>
-        <span className="pr-4 font-mono text-xs font-medium md:hidden">WS3</span>
       </div>
     </header>
   );
